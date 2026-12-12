@@ -1,11 +1,21 @@
-# Super Sid
+# Super Sid Expanded Edition
 
 A LÖVE / Lua platformer by Gabriel Dino.
-Sid is a determined sloth with a pocketful of fireballs and twenty-five trails to explore.
+Sid is a determined sloth with a pocketful of fireballs and seventy-five trails to explore.
 
 ![Super Sid](docs/preview.png)
 
 ## Play
+
+On Linux x86-64, run the packaged release in `dist`. It includes LÖVE 11.5.
+
+```sh
+chmod +x dist/SuperSid-Expanded-Linux-x86_64.AppImage
+./dist/SuperSid-Expanded-Linux-x86_64.AppImage
+```
+
+On systems without FUSE, use `APPIMAGE_EXTRACT_AND_RUN=1 ./dist/SuperSid-Expanded-Linux-x86_64.AppImage`.
+
 
 On this Windows computer, double-click **`play.cmd`**. LÖVE 11.5 is already installed at `C:\Program Files\LOVE`.
 The launcher also finds LÖVE on `PATH`.
@@ -34,6 +44,9 @@ Run the folder containing `main.lua`; no package installation or compilation is 
 | Sit on the ground or a raised platform | Hold S or Down; release to stand |
 | Shoot fireballs | Left / Right Alt or X; hold for repeated fire |
 | Throw a carried grenade | G |
+| Activate the equipped technique | F, the on-screen button, or the touch ABILITY button |
+| Swim in Frozen Ocean | Hold Jump to rise or Sit to dive |
+| Change world pages in The trail | Page Up / Page Down, mouse wheel, or the on-screen arrows |
 | Shop | B |
 | Pause / back | Escape or P |
 | Toggle sound | M |
@@ -49,7 +62,7 @@ The feet stay aligned with the platforms, and hats and footwear follow the anima
 
 ![Sid walking with animated feet, hands and head](docs/walk-preview.gif)
 
-Every ground island has two raised platform tiers, arranged as steps with coins on both heights.
+Every ground island on the original trails has two raised platform tiers, arranged as steps with coins on both heights.
 Climb from the ground to the first tier, then jump again to the second; wider islands also have a step on the right.
 Each step is reachable with the normal jump, without spring boots. Sid lands on top, can rest there indefinitely,
 and can jump through them from underneath. Holding a movement key or jumping gets him moving again.
@@ -60,12 +73,25 @@ preserving the 16:9 play area and input coordinates. Pixel artwork keeps its ori
 
 ## The adventure
 
-- Twenty-five sequential levels with eleven scenery palettes, including a night marsh, Halloween trail, glacier, blizzard, and frozen summit.
+The original 25 trails lead into five new worlds. The fifth and tenth trail in each new world end with a guardian. Ancient Frost has three phases.
+
+| World | Levels | Terrain and hazards |
+| --- | --- | --- |
+| Prehistoric Jungle | 26–35 | Moving bridges, thorny vines, giant mushrooms and waterfalls |
+| Dinosaur Valley | 36–45 | Falling rocks, ruins and lava pools |
+| Frozen Ocean | 46–55 | Swimming, underwater passages, floating ice and slippery banks |
+| Volcano Mountain | 56–65 | Burning ledges, lava and fire-resistant enemies |
+| Final Ice Age | 66–75 | Crumbling ice and blizzards |
+
+Defeat each guardian before reaching the finish. The arena spark box replenishes five shots when Sid runs out. The expanded trails can be cleared with standard equipment. Dash is available on expanded trails when no other technique is equipped. The shop sells 20 techniques and 30 additional hats, outfits, colors, weapons, boots, armor and trails.
+
+The original 25 levels use eleven scenery palettes, including a night marsh, Halloween trail, glacier, blizzard and frozen summit.
+
 - Levels 11–15 progressively increase gap width, shorten safe ground and ledges, speed up enemies, shorten banana cooldowns, and add more enemies.
 - Levels 16–25 add mushroom paths, crystal scenery, lantern woods, golden terraces, a secret garden, snowy passes and cloud heights. They have longer trails, faster patrols and higher ground terraces. All routes and platform tiers remain reachable without purchased equipment.
 - Collect coins, jump over gaps, avoid walking monkeys and flying birds, and reach the finish flag.
 - Defeating a bird earns **10 coins**; defeating a monkey earns **5 coins**, whether stomped or shot. Rewards also count toward the level's coin total.
-- **Eagles** patrol above the raised platforms in all twenty-five levels, beyond the first safe island. They warn with an exclamation mark before diving at Sid on the upper route. They take **exactly two bullet hits**, including meteor and frost fire, and award **10 coins**. Frost also freezes them; a grenade can defeat them in one explosion.
+- **Eagles** patrol above the raised platforms in all twenty-five original levels, beyond the first safe island. They warn with an exclamation mark before diving at Sid on the upper route. They take **exactly two bullet hits**, including meteor and frost fire, and award **10 coins**. Frost also freezes them; a grenade can defeat them in one explosion.
 - Every monkey has **three bananas per attempt**, a visible wind-up before throwing, and small gold ammo marks above its head. It never reloads. Bananas hurt Sid, stop at terrain, and can be destroyed with fireballs.
 - Level 11 introduces sliding **ice cubes with eyes and hands**. They take two normal fireballs; meteor fire melts them with one hit.
 - Level 12 introduces **snowballs with eyes** that hop along their patrols. Levels 13–15 add denser bird patrols and more snowballs. Ice enemies resist freezing but still take damage from frost fire.
@@ -74,15 +100,15 @@ preserving the 16:9 play area and input coordinates. Pixel artwork keeps its ori
 - Collectible hearts restore **one missing heart**, up to the current three- or four-heart limit. A heart stays on the trail when Sid is already healthy.
 - Find and carry **one grenade** at a time. Press **G** or tap **GRENADE** to throw it in Sid's facing direction. It bounces and explodes after **three seconds of play**, dealing two damage to enemies within a **140-pixel radius**. Its explosion does not hurt Sid; pausing also pauses the fuse. A carried grenade persists with progress, and spent grenades do not return on retry.
 - Coins and collected pickups persist across retries, so the same pickup cannot be collected twice on an attempt.
-- The shop has **36 items across three pages**: hats, two sizes of ammo pouch, six colors, two faster blasters, four special fire types, outfits, boots, charms, a coin magnet, a leaf parachute, a companion, an air-jump ability, cosmetic footsteps and three editor decoration packs. Use the **< / >** buttons, Page Up / Page Down, brackets, mouse wheel, or arrow selection to browse all pages.
+- The shop has **86 items across eight pages**, including supplies, equipment, cosmetics, techniques and editor decoration packs. Use the **< / >** buttons, Page Up / Page Down, brackets, mouse wheel, or arrow selection to browse all pages.
 - Purchased equipment stays owned. Click or select it again to equip or remove it. One item per equipment category is active at a time.
 - Frost fireballs freeze an enemy for three seconds; another hit defeats it. Against eagles, the first frost hit also removes one of their two health points. Triple fire uses one ammo per three-projectile volley.
 - Progress saves every two seconds during play and when pausing, shopping, finishing, or quitting. Leaving the application pauses play.
 - Continue resumes the current level at its checkpoint if reached. Unlocked levels can be replayed from **The trail**.
-- Completing level twenty-five wins the game. **Walk the trail again** starts another campaign while keeping purchases and coins.
-- Saves upgrade automatically. Champions of the original ten-level game continue at level eleven; champions of the fifteen-level game continue at level sixteen. Coins and equipment stay intact; unfinished campaigns keep their current level, pickups and checkpoint.
+- Completing level 75 wins the game. **Walk the trail again** starts another campaign while keeping purchases and coins.
+- Saves upgrade automatically. Champions of the original ten-level game continue at level eleven; champions of the fifteen-level game continue at level sixteen, and champions of the twenty-five-level game continue at level twenty-six. Coins and equipment stay intact; unfinished campaigns keep their current level, pickups and checkpoint.
 
-### New shop finds
+### Original shop equipment
 
 | Item | Coins | Effect |
 | --- | --- | --- |
@@ -136,7 +162,8 @@ on the map. Terrain is solid; platforms can be jumped through from below. A 24-p
 | --- | --- |
 | Add terrain | Select Terrain (1), then drag a rectangle |
 | Add platforms | Select Platform (2), then drag horizontally |
-| Add enemies | Select Monkey, Bird, Ice cube or Snowball (3–6), then click |
+| Add enemies and bosses | Browse the tool list with the arrows below it or Page Up / Page Down. Place ground enemies and bosses on a solid surface. |
+| Add expedition terrain | Select the second tool page for ice, moving and floating platforms, crumbling ice, fire ledges, water, lava, vines and rockfall. |
 | Add an upper-route eagle | Select Eagle (R), then click in the upper part of the map |
 | Add coins / ammo | Select Coins (7) and paint, or select Ammo (8) and click |
 | Add hearts / grenades | Select Heart (H) or Grenade (G), then click near a surface |
@@ -146,7 +173,7 @@ on the map. Terrain is solid; platforms can be jumped through from below. A 24-p
 | Undo / redo | Buttons, Ctrl+Z / Ctrl+Y, or Ctrl+Shift+Z |
 | Pan through the level | Left / Right, A / D, mouse wheel or < / > buttons; Home / End for the edges |
 | Name and author | Click either text field at the top |
-| Change scenery or width | Theme and − / + buttons below the map |
+| Change scenery or width | Use Theme and − / + below the map. Use Sky to set a custom six-digit hex sky color. |
 | Save / save a separate copy | Save / Save copy buttons, Ctrl+S / Ctrl+Shift+S |
 | Test with the actual game physics | Test button or F5; pause and choose Back to editor to continue editing |
 
@@ -181,7 +208,7 @@ Shared files contain data only and are parsed without executing Lua. Format deta
 lua tests/run.lua
 ```
 
-The **55 integration tests** check geometry and full traversal of all twenty-five trails at **30 / 60 / 144 FPS**,
+The integration tests check geometry and full traversal of all seventy-five trails at **30 / 60 / 144 FPS**,
 two rewarded raised tiers on every island, every raised platform's jump reachability from its preceding step,
 stable standing/sitting at those frame rates, facing and patrol turns,
 ammunition, combat, kill rewards for stomps and every fire type, damage immunity, banana limits and collisions, progression, checkpoints, pickup persistence,
@@ -189,7 +216,8 @@ shop balances and equipment, new gear and special fire, ice enemies, save recove
 They also cover level-file round trips and validation, imports and filename collisions, editor drawing and history,
 failed saves, custom checkpoints and retries, campaign isolation, and solid terrain versus one-way platforms.
 Expansion checks cover magnet range and expiry, parachute input and landing, companion behavior, decoration pack
-ownership and file sharing, save migration, and all ten new level layouts.
+ownership and file sharing, save migration, and the ten legacy expansion layouts. The current expansion tests clear the 50 newest trails with live enemies
+and base equipment. They cover boss phases and rewards, checkpoints, all new abilities, purchase persistence, and version-4 level files.
 Animation checks verify distance-based stepping at all three frame rates, separate head/hand/foot motion and a
 planted foot. New shop checks cover the air-jump limit and reset, running speed, coin values, bulk ammo, cosmetic
 particles and saved ownership.
@@ -205,11 +233,11 @@ The installed engine can check rendering and UI interactions directly from sourc
 
 The smoke run checks input callbacks, shop pagination and new purchases, Sid climbing both raised tiers and sitting at the top,
 editor mouse drawing and text input, saving and testing, imports, the Contrib levels list, custom results and retries.
-It renders gameplay, editor and native-window screenshots plus 32 walk-cycle frames, including all three shop pages, all nine editor decorations,
-gliding with a companion, new scenery, the complete 25-level route, import and unsaved-change dialogs, animated
+It renders gameplay, editor and native-window screenshots plus 32 walk-cycle frames, including shop pages, all nine original editor decorations,
+gliding with a companion, new scenery, campaign world pages, import and unsaved-change dialogs, animated
 poses, new accessories and custom gameplay. Pixel comparisons verify movement in the rendered head, hands and
 feet and stability while idle. The new shop purchases and extra jump are also exercised through game callbacks.
-It also exercises eagle attacks, healing, grenade throws and explosions, and saving/importing the new editor objects.
+It also exercises eagle attacks, healing, grenades, the five new worlds, boss phases, touch ability input and version-4 editor objects.
 Rendering checks verify actual canvas pixel sizes and font density at 960×540, 1600×900, maximized and fullscreen sizes.
 It writes screenshots to the LÖVE save directory's `smoke` folder, writes test levels only inside `smoke/levels`, and exits.
 It uses temporary in-memory progress and does not change your campaign save.

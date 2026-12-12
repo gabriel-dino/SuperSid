@@ -37,6 +37,7 @@ Shop.items = {
     {id="raincoat",name="Rainy-day hero",category="OUTFITS",description="A bright yellow trail raincoat.",cost=50,kind="outfit",icon="outfit"},
     {id="comet",name="Comet footsteps",category="TRAILS",description="Leave little stars while walking.",cost=45,kind="trail",icon="star"},
 }
+for _,item in ipairs(require("src.expedition_shop").items) do Shop.items[#Shop.items+1]=item end
 Shop.pageSize=12
 function Shop.page(index) return math.floor((index-1)/Shop.pageSize)+1 end
 function Shop.pageCount() return math.ceil(#Shop.items/Shop.pageSize) end

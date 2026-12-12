@@ -1,3 +1,4 @@
+local Terrain=require("src.expedition_terrain")
 local Grenades={fuse=3,radius=140,damage=2}
 function Grenades.new(player)
     return {x=player.x+player.w/2+player.facing*14,y=player.y+12,w=12,h=14,
@@ -11,7 +12,7 @@ function Grenades.update(g,dt,level)
     if g.x<0 then g.x=0; g.vx=math.abs(g.vx)*.45
     elseif g.x+g.w>level.width then g.x=level.width-g.w; g.vx=-math.abs(g.vx)*.45 end
     for _,p in ipairs(level.platforms) do
-        if p.kind=="ground" and g.y+g.h>p.y+1 and g.y<p.y+p.h-1 and
+        if Terrain.solid[p.kind] and g.y+g.h>p.y+1 and g.y<p.y+p.h-1 and
             g.x+g.w>p.x and g.x<p.x+p.w then
             if oldX+g.w<=p.x+1 then g.x=p.x-g.w; g.vx=-math.abs(g.vx)*.45
             elseif oldX>=p.x+p.w-1 then g.x=p.x+p.w; g.vx=math.abs(g.vx)*.45 end
@@ -21,10 +22,10 @@ function Grenades.update(g,dt,level)
     g.vy=g.vy+700*dt; g.y=g.y+g.vy*dt
     local landing,ceiling
     for _,p in ipairs(level.platforms) do
-        if g.x+g.w>p.x and g.x<p.x+p.w then
+        if Terrain.supports(p) and g.x+g.w>p.x and g.x<p.x+p.w then
             if g.vy>=0 and bottom<=p.y+1 and g.y+g.h>=p.y then
                 if not landing or p.y<landing.y then landing=p end
-            elseif g.vy<0 and p.kind=="ground" and top>=p.y+p.h-1 and g.y<=p.y+p.h then
+            elseif g.vy<0 and Terrain.solid[p.kind] and top>=p.y+p.h-1 and g.y<=p.y+p.h then
                 if not ceiling or p.y+p.h>ceiling.y+ceiling.h then ceiling=p end
             end
         end

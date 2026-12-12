@@ -1,7 +1,7 @@
 local Levels=require("src.levels")
 local Save = {}
 function Save.defaults()
-    return {version=3,coins=0,ammo=5,grenades=0,level=1,unlocked=1,completed=false,owned={},equipped={},collected={},checkpoint=false,best={}}
+    return {version=3,coins=0,ammo=5,grenades=0,level=1,unlocked=1,completed=false,owned={},equipped={},collected={},checkpoint=false,best={},bosses={}}
 end
 local function encode(value)
     if type(value)=="number" then return tostring(value)
@@ -50,7 +50,7 @@ local function read(path)
     result.unlocked=math.max(result.level,math.min(Levels.count,result.unlocked))
     result.completed=data.completed==true
     result.checkpoint=data.checkpoint==true
-    for _,key in ipairs({"owned","equipped","collected","best"}) do
+    for _,key in ipairs({"owned","equipped","collected","best","bosses"}) do
         if type(data[key])=="table" then result[key]=data[key] end
     end
     if data.version==1 and result.completed then
@@ -59,6 +59,9 @@ local function read(path)
         result.completed=false; result.checkpoint=false; result.collected={}
     elseif data.version==2 and result.completed then
         result.level=16; result.unlocked=math.max(16,result.unlocked)
+        result.completed=false; result.checkpoint=false; result.collected={}
+    elseif data.version==3 and result.completed and result.unlocked==Levels.originalCount then
+        result.level=Levels.originalCount+1; result.unlocked=result.level
         result.completed=false; result.checkpoint=false; result.collected={}
     end
     return result

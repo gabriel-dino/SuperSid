@@ -27,7 +27,7 @@ function Eagles.update(e,dt,time,player)
         e.facing=e.vx>=0 and 1 or -1
         e.y=e.homeY+math.sin(time*2+(e.phase or 0))*10
         e.attackTimer=math.max(0,(e.attackTimer or 1.6)-dt)
-        if e.attackTimer==0 and player.y+player.h<320 and math.abs(player.x-e.x)<250 then
+        if e.attackTimer==0 and not player.hidden and player.y+player.h<320 and math.abs(player.x-e.x)<250 then
             e.state="windup"; e.windup=.5
         end
     end

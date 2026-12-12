@@ -4,22 +4,24 @@ The Level editor saves `.sidlevel` files as UTF-8 text. Share these files throug
 the recipient imports them from Contrib levels. No account or server is required.
 
 The format uses one record per line and **tab-separated** fields. Windows and Unix line endings are supported.
-The first line must be `SUPER_SID_LEVEL`, a tab, then `1`, `2` or `3`. The editor writes version 3 for levels
-with eagles, hearts or grenades, version 2 for other decorated levels, and version 1 otherwise.
-The game reads all three formats. Metadata and markers occur once each;
-object records repeat.
+The first line must be `SUPER_SID_LEVEL`, a tab, then a version from `1` to `4`. The editor writes version 4
+for expedition actors, terrain, themes or a custom sky. It writes version 3 for eagles, hearts or grenades,
+version 2 for other decorated levels, and version 1 otherwise. Metadata and markers occur once each.
+Object records repeat.
 
 | Record | Fields after the record name |
 | --- | --- |
 | `name` | Level title, 1–64 UTF-8 bytes |
 | `author` | Creator name, 1–48 UTF-8 bytes |
-| `biome` | meadow, forest, ridge, night, canyon, halloween, snow, sunset, glacier, blizzard or summit |
+| `biome` | meadow, forest, ridge, night, canyon, halloween, snow, sunset, glacier, blizzard or summit. Version 4 adds jungle, dinosaur, ocean, volcano and iceage. |
+| `sky` | Optional six-digit hexadecimal sky color, without the # prefix (version 4) |
 | `width` | Integer from 960 to 15360 |
 | `spawn` | x, y of Sid's top-left corner (23 × 43 collision box) |
 | `goal` | x, y of the finish marker's top-left corner (42 × 92) |
 | `checkpoint` | Optional x, y of the checkpoint's top-left corner (18 × 60) |
 | `ground` | x, y, width, height of solid terrain |
 | `platform` | x, y, width, height of a platform that can be jumped through from below |
+| `ice`, `moving`, `float`, `crumble`, `burning`, `water`, `lava`, `vines`, `rocks` | x, y, width, height of expedition terrain or hazard (version 4) |
 | `coin` | x, y of a coin's top-left corner (12 × 16) |
 | `ammo` | x, y of an ammo pouch's top-left corner (18 × 22) |
 | `heart` | x, y of a heart pickup's top-left corner (20 × 18; version 3) |
@@ -29,7 +31,11 @@ object records repeat.
 | `icecube` | x, y of an ice cube's top-left corner (30 × 30) |
 | `snowball` | x, y of a snowball's top-left corner (24 × 24) |
 | `eagle` | x, y of an eagle's top-left corner (40 × 28; version 3) |
-| `decoration` | kind, x, y of the decorative object's top-left corner (versions 2–3) |
+| `decoration` | kind, x, y of the decorative object's top-left corner (versions 2–4) |
+
+Each expedition enemy or guardian record uses its ID from [the enemy catalog](../src/expedition_enemies.lua)
+as the record name, followed by its x and y position. The game derives its dimensions and behavior from
+that catalog. Every placed guardian must be defeated to use the finish flag.
 
 Decoration kinds and sizes are `mushroom` (32 × 32), `fern` (32 × 32), `flower` (24 × 32), `crystal` (32 × 48),
 `iceflower` (32 × 32), `sparkle` (24 × 24), `sign` (40 × 40), `lantern` (24 × 48), and `banner` (32 × 48).

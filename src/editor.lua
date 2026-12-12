@@ -1,5 +1,7 @@
 local Custom=require("src.custom_levels")
 local Deco=require("src.decorations")
+local Terrain=require("src.expedition_terrain")
+local Enemies=require("src.expedition_enemies")
 local Editor={grid=24,view={x=176,y=128,w=768,h=324,scale=.6}}
 Editor.tools={
     {id="ground",label="Terrain",hint="Drag a rectangle of solid terrain."},
@@ -19,9 +21,18 @@ Editor.tools={
     {id="heart",label="Heart",hint="Place a heart that restores one missing health point."},
     {id="grenade",label="Grenade",hint="Place a grenade pickup. Carry one; press G in play to throw it (3-second fuse)."}
 }
+for _,id in ipairs(Terrain.order) do
+    Editor.tools[#Editor.tools+1]={id=id,label=Terrain.names[id],hint="Drag to place "..Terrain.names[id]:lower().."."}
+end
+for _,spec in ipairs(Enemies.order) do
+    local hint=spec.flying and "Click the map to place this enemy." or "Click near a platform surface to place this enemy."
+    if spec.phases then hint="Place near a platform. Defeat this boss to finish the level." end
+    Editor.tools[#Editor.tools+1]={id=spec.id,label=spec.name,hint=hint}
+end
+Editor.pageSize=16
 local function snap(n) return math.floor((n+.000001)/24)*24 end
 function Editor.new(level,filename,owned)
-    local e={level=Custom.copy(level or Custom.new()),filename=filename,tool="ground",camera=0,
+    local e={level=Custom.copy(level or Custom.new()),filename=filename,tool="ground",toolPage=1,camera=0,
         owned=owned or {},undoStack={},redoStack={},dirty=false,message="Build a trail, save it, then share its .sidlevel file."}
     e.level.decorations=e.level.decorations or {}
     e.level.hearts=e.level.hearts or {}; e.level.grenades=e.level.grenades or {}
@@ -54,7 +65,7 @@ end
 function Editor:surface(x,foot,w)
     local best,dist=foot,49
     for _,p in ipairs(self.level.platforms) do
-        if x>=p.x and x+w<=p.x+p.w and math.abs(p.y-foot)<dist then best=p.y; dist=math.abs(p.y-foot) end
+        if Terrain.supports(p) and x>=p.x and x+w<=p.x+p.w and math.abs(p.y-foot)<dist then best=p.y; dist=math.abs(p.y-foot) end
     end
     return best
 end
@@ -90,12 +101,13 @@ function Editor:place(tool,x,y)
         l[tool]={x=gx,y=math.max(0,math.min(540-h,foot-h)),w=w,h=h}
         return true
     end
-    local sizes={monkey={26,28},bird={28,20},eagle={40,28},icecube={30,30},snowball={24,24},coin={12,16},ammo={18,22},heart={20,18},grenade={14,18}}
-    local size=sizes[tool]
+    local sizes={coin={12,16},ammo={18,22},heart={20,18},grenade={14,18}}
+    local size=sizes[tool] or Custom.enemySizes[tool]
     if not size then return false end
     local key=tool=="coin" and "coins" or tool=="ammo" and "ammo" or tool=="heart" and "hearts" or tool=="grenade" and "grenades" or "enemies"
     local px=math.min(gx+(tool=="coin" and 6 or 0),l.width-size[1])
-    local py=tool=="coin" and gy+4 or tool=="bird" and gy or tool=="eagle" and math.max(100,math.min(280,gy)) or self:surface(px,gy,size[1])-size[2]
+    local py=tool=="coin" and gy+4 or tool=="eagle" and math.max(100,math.min(280,gy)) or
+        Custom.airborne(tool) and gy or self:surface(px,gy,size[1])-size[2]
     py=math.max(0,math.min(540-size[2],py))
     for _,item in ipairs(l[key]) do if item.x==px and item.y==py and item.kind==(key=="enemies" and tool or nil) then return false end end
     local count=self:objectCount()
@@ -113,7 +125,7 @@ function Editor:begin(x,y,erase)
     self:remember()
     self.drag={tool=tool,x=snap(x),y=snap(y),toX=x,toY=y}
     if tool=="erase" then self:erase(x,y)
-    elseif tool~="ground" and tool~="ledge" then self:place(tool,x,y) end
+    elseif not Terrain.solid[tool] and not Terrain.oneWay[tool] and not Terrain.passable[tool] then self:place(tool,x,y) end
 end
 function Editor:move(x,y)
     if not self.drag then return end
@@ -122,11 +134,11 @@ function Editor:move(x,y)
 end
 function Editor:rectangle()
     local d=self.drag
-    if not d or (d.tool~="ground" and d.tool~="ledge") then return end
+    if not d or not (Terrain.solid[d.tool] or Terrain.oneWay[d.tool] or Terrain.passable[d.tool]) then return end
     local tx=snap(d.toX); local ty=snap(d.toY)
-    local x=math.min(d.x,tx); local y=d.tool=="ledge" and d.y or math.min(d.y,ty)
+    local x=math.min(d.x,tx); local y=Terrain.oneWay[d.tool] and d.y or math.min(d.y,ty)
     return {x=x,y=y,w=math.min(self.level.width-x,math.abs(tx-d.x)+24),
-        h=d.tool=="ledge" and 15 or math.min(540-y,math.abs(ty-d.y)+24),kind=d.tool}
+        h=Terrain.oneWay[d.tool] and 15 or math.min(540-y,math.abs(ty-d.y)+24),kind=d.tool}
 end
 function Editor:finish()
     local r=self:rectangle()
@@ -159,13 +171,26 @@ function Editor:theme()
         if b==self.level.biome then self.level.biome=Custom.biomes[i%#Custom.biomes+1]; return end
     end
 end
+function Editor:changeToolPage(delta)
+    self.toolPage=math.max(1,math.min(math.ceil(#Editor.tools/Editor.pageSize),self.toolPage+delta))
+    self.tool=Editor.tools[(self.toolPage-1)*Editor.pageSize+1].id
+end
+function Editor:selectTool(id)
+    for i,tool in ipairs(Editor.tools) do
+        if id==tool.id then
+            self.tool=id
+            self.toolPage=math.ceil(i/Editor.pageSize)
+            return
+        end
+    end
+end
 function Editor:cycleDecoration()
     local available=Deco.available(self.owned)
     if #available==0 then self.message="Buy Woodland, Crystal or Trail signs packs in the Shop (50 coins each)."; return end
     for i,id in ipairs(available) do
-        if id==self.decoration then self.decoration=available[i%#available+1]; self.tool="decoration"; return end
+        if id==self.decoration then self.decoration=available[i%#available+1]; self:selectTool("decoration"); return end
     end
-    self.decoration=available[1]; self.tool="decoration"
+    self.decoration=available[1]; self:selectTool("decoration")
 end
 function Editor:save(asCopy)
     self:finish()

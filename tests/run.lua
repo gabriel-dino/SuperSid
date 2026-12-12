@@ -34,8 +34,8 @@ local function newGame(level)
 end
 test("twenty-five levels have distinct identities and valid placements",function()
     local names={}
-    assert(Levels.count==25)
-    for i=1,Levels.count do
+    assert(Levels.originalCount==25)
+    for i=1,Levels.originalCount do
         local l=Levels.create(i)
         assert(not names[l.name]); names[l.name]=true
         assert(#l.coins>20 and #l.ammo>2 and #l.enemies>2)
@@ -52,7 +52,7 @@ test("twenty-five levels have distinct identities and valid placements",function
     end
 end)
 test("all twenty-five trails are traversable without purchased gear",function()
-    for index=1,Levels.count do
+    for index=1,Levels.originalCount do
         for _,fps in ipairs({30,60,144}) do
             local g,s=newGame(index)
             g.level.enemies={}
@@ -164,7 +164,7 @@ end)
 test("shop enforces balances, ownership, equipment, and consumables",function()
     local s=Save.defaults()
     local ok=Shop.buy(s,Shop.items[2]); assert(not ok and s.coins==0)
-    s.coins=2000
+    s.coins=10000
     for _,item in ipairs(Shop.items) do
         local before=s.coins
         assert(Shop.buy(s,item)); assert(s.coins==before-item.cost)
@@ -207,7 +207,7 @@ test("save round trip, validation, and damaged-save recovery",function()
     restored=Save.load(); assert(restored.coins==0 and restored.ammo==99 and restored.level==Levels.count)
 end)
 test("every island has two raised tiers with rewards and safe step spacing",function()
-    for index=1,Levels.count do
+    for index=1,Levels.originalCount do
         local level=Levels.create(index)
         for _,ground in ipairs(level.platforms) do
             if ground.kind=="ground" then
@@ -231,7 +231,7 @@ test("every island has two raised tiers with rewards and safe step spacing",func
 end)
 
 test("Sid climbs every tier from its real preceding step and sits without drifting",function()
-    for index=1,Levels.count do
+    for index=1,Levels.originalCount do
         for _,fps in ipairs({30,60,144}) do
             local g=newGame(index); g.level.enemies={}
             g.level.goal={x=g.level.width+100,y=0,w=1,h=1}
@@ -383,8 +383,8 @@ test("legacy champions unlock level eleven without losing coins or purchases",fu
     files["progress.lua"]="return {version=1,coins=22,ammo=3,level=6,unlocked=6,completed=false,checkpoint=true,collected={coin1=true}}"
     s=Save.load(); assert(s.level==6 and s.checkpoint and s.collected.coin1 and s.coins==22)
 end)
-test("shop catalog spans three reachable pages with unique items",function()
-    assert(#Shop.items==36 and Shop.pageCount()==3)
+test("shop catalog preserves the original pages and has unique items",function()
+    assert(#Shop.items==86 and Shop.pageCount()==8)
     assert(Shop.page(1)==1 and Shop.page(12)==1 and Shop.page(13)==2 and Shop.page(20)==2)
     assert(Shop.page(25)==3 and Shop.page(26)==3)
     assert(Shop.page(36)==3)
@@ -395,4 +395,5 @@ require("tests.editor")(test)
 require("tests.expansion")(test)
 require("tests.animation")(test)
 require("tests.combat")(test)
+require("tests.expedition")(test)
 print("\n"..passed.." integration tests passed.")

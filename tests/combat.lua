@@ -13,8 +13,8 @@ local function game()
     return g,s
 end
 return function(test)
-test("all campaign trails have upper-route eagles and reachable hearts and grenades",function()
-    for i=1,Levels.count do
+test("all original campaign trails have upper-route eagles and reachable hearts and grenades",function()
+    for i=1,Levels.originalCount do
         local l=Levels.create(i); local count=0
         for _,e in ipairs(l.enemies) do
             if e.kind=="eagle" then

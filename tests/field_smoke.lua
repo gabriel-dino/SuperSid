@@ -64,6 +64,5 @@ return function(n,app,save,api)
     elseif n==536 then checkResolution(api,"window-fullscreen")
     elseif n==544 then
         love.window.setFullscreen(false); love.window.setMode(1152,648,{resizable=true,highdpi=true,vsync=1})
-    elseif n==552 then api.screenshotDone(); love.event.quit(0)
     end
 end

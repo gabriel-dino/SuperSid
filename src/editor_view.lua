@@ -1,5 +1,6 @@
 local R=require("src.render")
 local Editor=require("src.editor")
+local Expedition=require("src.expedition_view")
 local View={}
 local function clippedText(s,x,y,w,size,color)
     love.graphics.setScissor(x,y,w,26)
@@ -20,25 +21,30 @@ function View.editor(e,time,button,actions)
     button("",526,84,190,32,function() actions.rename("author") end,true)
     -- Field contents are drawn by main after buttons, so they remain visible.
     button(e.decoration and ("Decor: "..e.decoration) or "Decor: buy packs",728,84,216,32,function() e:cycleDecoration() end,true)
-    for i,tool in ipairs(Editor.tools) do
+    local first=(e.toolPage-1)*Editor.pageSize+1
+    for i=first,math.min(first+Editor.pageSize-1,#Editor.tools) do
+        local tool=Editor.tools[i]
         local shortcut=i<=9 and tostring(i) or ({[10]="0",[11]="C",[12]="E",[13]="V",[14]="R",[15]="H",[16]="G"})[i]
-        button(shortcut.."  "..tool.label,16,128+(i-1)*20,144,19,function() e.tool=tool.id end,e.tool~=tool.id)
+        button(shortcut and shortcut.."  "..tool.label or tool.label,
+            16,128+(i-first)*20,144,19,function() e:selectTool(tool.id) end,e.tool~=tool.id)
     end
     local v=Editor.view
     love.graphics.setScissor(v.x,v.y,v.w,v.h)
     R.rect(v.x,v.y,v.w,v.h,"DDE4D6")
     love.graphics.push(); love.graphics.translate(v.x,v.y); love.graphics.scale(v.scale)
-    local paletteColors=R.background(e.level.biome,e.camera,time)
+    local paletteColors=R.background(e.level.biome,e.camera,time,e.level.sky)
     love.graphics.push(); love.graphics.translate(960,0)
-    R.background(e.level.biome,e.camera+960,time)
+    R.background(e.level.biome,e.camera+960,time,e.level.sky)
     love.graphics.pop()
     love.graphics.translate(-e.camera,0)
     R.color(paletteColors.ink,.15); love.graphics.setLineWidth(1/v.scale)
     for x=math.floor(e.camera/24)*24,math.min(e.level.width,e.camera+v.w/v.scale),24 do love.graphics.line(x,0,x,540) end
     for y=0,540,24 do love.graphics.line(e.camera,y,e.camera+v.w/v.scale,y) end
     for _,p in ipairs(e.level.platforms) do
-        R.rect(p.x,p.y,p.w,p.h,p.kind=="ground" and "456A52" or "628575")
-        R.rect(p.x,p.y,p.w,6,p.kind=="ground" and "84A073" or "D9BD75")
+        if not Expedition.tile(R,p,time) then
+            R.rect(p.x,p.y,p.w,p.h,p.kind=="ground" and "456A52" or "628575")
+            R.rect(p.x,p.y,p.w,6,p.kind=="ground" and "84A073" or "D9BD75")
+        end
     end
     for _,d in ipairs(e.level.decorations) do R.decoration(d,time) end
     for _,c in ipairs(e.level.coins) do R.coin(c.x+6,c.y+8,time) end
@@ -68,9 +74,14 @@ function View.editor(e,time,button,actions)
     R.rect(e.level.width,0,24,540,"BE7257")
     love.graphics.pop(); love.graphics.setScissor()
     R.color("77976B"); love.graphics.setLineWidth(1); love.graphics.rectangle("line",v.x,v.y,v.w,v.h)
-    R.text("24 px grid\nRight-click: erase\nCtrl+S: save\nF5: test\nArrows / wheel: pan",16,464,11,"718369",144)
-    button("Theme: "..e.level.biome,176,464,171,28,function() e:theme() end,true)
-    R.text(e.level.width.." px",359,471,13,"718369")
+    local pages=math.ceil(#Editor.tools/Editor.pageSize)
+    button("<",16,454,34,27,function() e:changeToolPage(-1) end,true,e.toolPage==1)
+    R.text(e.toolPage.." / "..pages,50,461,11,"718369",76,"center")
+    button(">",126,454,34,27,function() e:changeToolPage(1) end,true,e.toolPage==pages)
+    R.text("Right-click to erase\nF5 to test",16,496,11,"718369",144)
+    button("Theme: "..e.level.biome,176,464,135,28,function() e:theme() end,true)
+    button("Sky",316,464,51,28,function() actions.rename("sky") end,true)
+    R.text(e.level.width,374,471,13,"718369")
     button("-",443,464,30,28,function() e:resize(-480) end,true)
     button("+",479,464,30,28,function() e:resize(480) end,true)
     button("<",523,464,34,28,function() e:scroll(-240) end,true)

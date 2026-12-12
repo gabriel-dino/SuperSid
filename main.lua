@@ -8,6 +8,7 @@ local Custom=require("src.custom_levels")
 local Editor=require("src.editor")
 local EditorView=require("src.editor_view")
 local utf8=require("utf8")
+local Ability=require("src.abilities")
 local Viewport=require("src.viewport")
 local app={state="menu",buttons={},focus=1,time=0,shopSelection=1,shopReturn="menu",touches={}}
 local smoke=false
@@ -26,6 +27,14 @@ end
 local openContrib,openEditor,leaveEditor,playCustom
 local function persist() if save and not smoke then Save.write(save) end end
 local function state(name) app.state=name; app.focus=1; app.buttons={} end
+local function openRoute()
+    app.routePage=save.level<=Levels.originalCount and 1 or 2+math.floor((save.level-Levels.originalCount-1)/10)
+    state("route")
+end
+local function changeRoutePage(delta)
+    app.routePage=math.max(1,math.min(#Levels.worlds+1,(app.routePage or 1)+delta))
+    app.focus=1
+end
 local function start(index,retry)
     game:start(index,retry); state("playing"); persist()
 end
@@ -52,6 +61,19 @@ local function coords(x,y)
 end
 local function inside(b,x,y) return x>=b.x and y>=b.y and x<=b.x+b.w and y<=b.y+b.h end
 local function closeDialog() app.dialog=nil; love.keyboard.setTextInput(false) end
+local function applyEditorText()
+    local d=app.dialog
+    if d.field=="sky" then
+        local color=d.value:gsub("^#",""):upper()
+        if color~="" and not color:match("^%x%x%x%x%x%x$") then d.invalid=true; return end
+        app.editor:remember()
+        app.editor.level.sky=color~="" and color or nil
+    else
+        if not d.value:find("%S") then return end
+        app.editor:remember(); app.editor.level[d.field]=d.value
+    end
+    closeDialog()
+end
 local function openFolder()
     love.filesystem.createDirectory(Custom.directory)
     love.system.openURL("file://"..love.filesystem.getSaveDirectory().."/"..Custom.directory)
@@ -213,12 +235,13 @@ function love.update(dt)
                 view=function(name) state(name) end,
                 renderInfo=function() return canvas end,
                 screenshotDone=function()
-                    print("LOVE runtime smoke passed: eagles, hearts, timed grenades, editor sharing, native-resolution fonts and artwork at resized/maximized/fullscreen sizes, animation, shop and all 25 levels")
+                    print("LOVE runtime smoke passed: eagles, hearts, timed grenades, editor sharing, native-resolution fonts and artwork at resized/maximized/fullscreen sizes, animation, shop and campaign transitions")
                 end
             }
             require("tests.editor_smoke")(n,app,save,smokeAPI)
             if n>=376 then require("tests.animation_smoke").update(n,app,save,smokeAPI) end
-            if n>=424 then require("tests.field_smoke")(n,app,save,smokeAPI) end
+            if n>=424 and n<552 then require("tests.field_smoke")(n,app,save,smokeAPI) end
+            if n>=552 then require("tests.expedition_smoke").update(n,app,save,smokeAPI) end
         end
     end
 end
@@ -237,7 +260,7 @@ function love.draw()
             if save.completed then save.level=1; save.collected={}; save.checkpoint=false; save.completed=false end
             start(save.level)
         end)
-        button("The trail",281,384,118,45,function() state("route") end,true)
+        button("The trail",281,384,118,45,openRoute,true)
         button("Shop",409,384,86,45,shop,true)
         button("Level editor",49,441,172,37,function() openEditor() end,true)
         button("Contrib levels",233,441,184,37,function() openContrib() end,true)
@@ -250,7 +273,7 @@ function love.draw()
             back=back,folder=openFolder,
             new=function() leaveEditor(function() app.editor=Editor.new(nil,nil,save.owned); state("editor") end) end,
             rename=function(field)
-                app.dialog={kind="text",field=field,value=e.level[field]}
+                app.dialog={kind="text",field=field,value=e.level[field] or ""}
                 app.focus=1
                 love.keyboard.setTextInput(true)
             end
@@ -270,29 +293,37 @@ function love.draw()
         button(">",710,482,44,34,function() changeShopPage(1) end,true,Shop.page(app.shopSelection)==Shop.pageCount())
         button("Back",822,482,106,34,back,true)
     elseif mode=="route" then
-        R.route(save,Levels.names,app.time)
-        for i=1,Levels.count do
+        local page=app.routePage or 1
+        local first=page==1 and 1 or Levels.originalCount+1+(page-2)*10
+        local last=page==1 and Levels.originalCount or first+9
+        R.route(save,Levels.names,app.time,page,first,last)
+        for i=first,last do
             local index=i
             -- Invisible buttons preserve the visual route cards and keyboard navigation.
-            local card=R.routeCard(i)
+            local card=R.routeCard(i-first+1,page)
             card.label=""; card.action=function() start(index) end
             card.disabled=i>save.unlocked; card.invisible=true
             app.buttons[#app.buttons+1]=card
         end
+        button("<",566,468,50,40,function() changeRoutePage(-1) end,true,page==1)
+        R.text(page.." / "..(#Levels.worlds+1),616,480,12,"768770",79,"center")
+        button(">",695,468,50,40,function() changeRoutePage(1) end,true,page>#Levels.worlds)
         button("Back",811,468,118,40,back,true)
-        R.text("ARROWS / TAB  SELECT     ENTER  EXPLORE",33,480,12,"768770")
+        R.text("ARROWS / TAB  SELECT     PGUP / PGDN  WORLD",33,480,12,"768770")
     elseif mode=="help" then
         R.panel("Slower hero. Bigger heart.","Everything you need for a great little adventure.")
         local rows={{"A D / LEFT RIGHT","Walk in either direction"},{"SPACE / W / UP","Hold for a higher jump. Land on enemies to stomp."},
             {"S / DOWN","Sit and rest on the ground or a raised platform."},
             {"ALT / X","Fire. Hold to keep shooting; each shot uses ammo."},{"B","Visit the shop. Spend coins and equip your finds."},
-            {"ESC / P","Pause and take a breath."},{"M / F11","Toggle sound / fullscreen"}}
+            {"F","Use the equipped ability. Dash is available on expanded trails."},{"ESC / P","Pause and take a breath."},{"M / F11","Toggle sound / fullscreen"}}
         for i,row in ipairs(rows) do
             local y=137+(i-1)*35
             R.rect(32,y,235,31,"E4E8D9",4); R.text(row[1],45,y+8,12); R.text(row[2],286,y+6,16)
         end
         R.text(Levels.count.." trails await. Equip the leaf parachute and hold JUMP while falling to glide.\nFind coins for a magnet, companion and editor decorations. Progress saves automatically.",33,410,14,"718369",850)
         button("Ready to wander",710,479,218,38,back)
+    elseif mode=="expedition-gallery" and smoke then
+        require("tests.expedition_smoke").draw(app.time)
     elseif mode=="walk-gallery" and smoke then
         require("tests.animation_smoke").draw(app.time)
     elseif mode=="gallery" and smoke then
@@ -313,6 +344,13 @@ function love.draw()
         if game.level then R.world(game,game.save) end
         if mode=="playing" then
             button("II",855,30,68,36,function() state("paused"); persist() end,true)
+            local spec=Ability.selected(game)
+            if spec then
+                local x,y,w,h=21,112,135,28
+                if app.touchMode then x,y,w,h=367,431,98,63 end
+                button(app.touchMode and "ABILITY" or "Use ability  F",x,y,w,h,function() game:useAbility() end,true,
+                    game.player.abilityCooldown>0 or game.player.abilityTime>0)
+            end
             if app.touchMode then
                 for _,b in ipairs({{25,"<"},{135,">"},{482,"GRENADE"},{600,"SIT"},{718,"JUMP"},{836,"FIRE"}}) do
                     R.color("FBF8EE",.75); love.graphics.rectangle("fill",b[1],431,98,63,7,7)
@@ -346,12 +384,13 @@ function love.draw()
         app.buttons={}
         local d=app.dialog
         if d.kind=="text" then
-            modal(d.field=="name" and "Name your adventure" or "Level author","Type your text, then press Enter to apply.")
+            local title=d.field=="sky" and "Custom sky color" or d.field=="name" and "Name your adventure" or "Level author"
+            local hint=d.field=="sky" and "Enter a hex color such as 719ABA, or clear the field for the theme color." or
+                "Type your text, then press Enter to apply."
+            modal(title,d.invalid and "Use six hexadecimal digits, optionally prefixed by #." or hint)
             R.rect(238,263,478,44,"E4E8D9",5)
             love.graphics.setScissor(250,270,454,30); R.text(d.value.."|",250,272,18); love.graphics.setScissor()
-            button("Apply",238,333,231,40,function()
-                if d.value:find("%S") then app.editor:remember(); app.editor.level[d.field]=d.value; closeDialog() end
-            end)
+            button("Apply",238,333,231,40,applyEditorText)
             button("Cancel",485,333,231,40,closeDialog,true)
         elseif d.kind=="leave" then
             modal("Save your level?","You have changes in the editor.")
@@ -388,17 +427,14 @@ function love.draw()
     end
 end
 function love.keypressed(key,scancode,isrepeat)
-    if isrepeat and app.state=="playing" and (key=="space" or key=="w" or key=="up" or key=="g") then return end
+    if isrepeat and app.state=="playing" and (key=="space" or key=="w" or key=="up" or key=="g" or key=="f") then return end
     if app.dialog then
         if key=="escape" then closeDialog()
         elseif app.dialog.kind=="text" then
             if key=="backspace" then
                 local offset=utf8.offset(app.dialog.value,-1)
                 if offset then app.dialog.value=app.dialog.value:sub(1,offset-1) end
-            elseif key=="return" then
-                if app.dialog.value:find("%S") then
-                    app.editor:remember(); app.editor.level[app.dialog.field]=app.dialog.value; closeDialog()
-                end
+            elseif key=="return" then applyEditorText()
             elseif key=="v" and love.keyboard.isDown("lctrl","rctrl") then love.textinput(love.system.getClipboardText()) end
         elseif key=="tab" or key=="right" or key=="down" then
             app.keyboardFocus=true; app.focus=app.focus%math.max(1,#app.buttons)+1
@@ -417,20 +453,23 @@ function love.keypressed(key,scancode,isrepeat)
         elseif ctrl and key=="z" then if love.keyboard.isDown("lshift","rshift") then e:redo() else e:undo() end
         elseif ctrl and key=="y" then e:redo()
         elseif key=="f5" then e:finish(); playCustom(e.level,"editor")
+        elseif key=="pageup" then e:changeToolPage(-1)
+        elseif key=="pagedown" then e:changeToolPage(1)
         elseif key=="home" then e:scroll(-e.level.width)
         elseif key=="end" then e:scroll(e.level.width)
-        elseif key=="c" then e.tool="checkpoint"
-        elseif key=="e" then e.tool="erase"
-        elseif key=="v" then e.tool="decoration"
-        elseif key=="r" then e.tool="eagle"
-        elseif key=="h" then e.tool="heart"
-        elseif key=="g" then e.tool="grenade"
+        elseif key=="c" then e:selectTool("checkpoint")
+        elseif key=="e" then e:selectTool("erase")
+        elseif key=="v" then e:selectTool("decoration")
+        elseif key=="r" then e:selectTool("eagle")
+        elseif key=="h" then e:selectTool("heart")
+        elseif key=="g" then e:selectTool("grenade")
         else
             local number=tonumber(key)
-            if number then e.tool=Editor.tools[number==0 and 10 or number].id end
+            if number then e:selectTool(Editor.tools[number==0 and 10 or number].id) end
         end
     elseif app.state=="playing" then
         if key=="space" or key=="w" or key=="up" then game:jump()
+        elseif key=="f" then game:useAbility()
         elseif key=="g" then game:throwGrenade()
         elseif key=="b" then shop() end
     elseif app.state=="shop" then
@@ -441,6 +480,8 @@ function love.keypressed(key,scancode,isrepeat)
         elseif key=="down" then app.shopSelection=(app.shopSelection+3)%#Shop.items+1
         elseif key=="up" then app.shopSelection=(app.shopSelection-5)%#Shop.items+1
         elseif key=="return" or key=="space" then buy(app.shopSelection) end
+    elseif app.state=="route" and (key=="pageup" or key=="pagedown") then
+        changeRoutePage(key=="pageup" and -1 or 1)
     else
         app.keyboardFocus=true
         if key=="tab" or key=="down" or key=="right" then app.focus=app.focus%math.max(1,#app.buttons)+1
@@ -455,7 +496,7 @@ function love.textinput(text)
     local d=app.dialog
     if d and d.kind=="text" then
         text=text:gsub("[%z\1-\31\127]","")
-        local limit=d.field=="name" and 64 or 48
+        local limit=d.field=="sky" and 7 or d.field=="name" and 64 or 48
         if #d.value+#text<=limit then d.value=d.value..text end
     end
 end
@@ -505,12 +546,14 @@ end
 function love.wheelmoved(_,dy)
     if app.dialog then return end
     if app.state=="editor" then app.editor:scroll(-dy*120)
+    elseif app.state=="route" and dy~=0 then changeRoutePage(dy<0 and 1 or -1)
     elseif app.state=="shop" and dy~=0 then changeShopPage(dy<0 and 1 or -1) end
 end
 function love.touchpressed(id,x,y)
     app.touchMode=true
     local tx,ty=coords(x,y); app.touches[id]={x=tx,y=ty}
     if app.state=="playing" and tx>=700 and tx<830 and ty>400 then game:jump()
+    elseif app.state=="playing" and tx>=367 and tx<465 and ty>=431 and ty<=494 then game:useAbility()
     elseif app.state=="playing" and tx>=480 and tx<590 and ty>400 then game:throwGrenade()
     elseif app.state~="playing" or ty<400 then love.mousepressed(x,y,1) end
 end

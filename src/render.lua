@@ -1,3 +1,6 @@
+local Expedition=require("src.expedition_view")
+local Gear=require("src.expedition_shop")
+local Ability=require("src.abilities")
 local Actors=require("src.actors")
 local Levels=require("src.levels")
 local Shop=require("src.shop")
@@ -5,6 +8,11 @@ local Animation=require("src.sid_animation")
 local Skin=require("src.sid_mesh")
 local R={W=960,H=540}
 local palettes={
+    jungle={sky="DCE9CF",mount="C4DAB5",far="90B094",ground="476953",edge="96AD74",ink="273F34"},
+    dinosaur={sky="F2DFC1",mount="E5C5A1",far="BC947A",ground="7B604F",edge="C4A17B",ink="483D39"},
+    ocean={sky="D8EBEF",mount="B5D9E5",far="87AEC5",ground="54748E",edge="DAF0EF",ink="2F4D64"},
+    volcano={sky="533F51",mount="624859",far="7E5360",ground="67515B",edge="C1937C",ink="F5DFCC"},
+    iceage={sky="ABBCCF",mount="93A9BE",far="6D8AA8",ground="485F7D",edge="DAECF0",ink="243C52"},
     meadow={sky="F4F0E5",mount="DDE4D6",far="C2D0BB",ground="456A52",edge="77976B",ink="243D35"},
     forest={sky="E9EEE0",mount="CEDCC5",far="A8C0A0",ground="355B46",edge="749165",ink="20392F"},
     ridge={sky="EAF1EF",mount="D7E3DF",far="B8CCC5",ground="4A6D65",edge="85A696",ink="273F3B"},
@@ -66,9 +74,9 @@ function R.cloud(x,y,scale,color)
     R.rect(0,8,60,12,color); R.rect(10,0,22,12,color); R.rect(30,4,20,12,color)
     love.graphics.pop()
 end
-function R.background(biome,camera,time)
+function R.background(biome,camera,time,sky)
     local p=palettes[biome] or palettes.meadow
-    R.rect(0,0,960,540,p.sky)
+    R.rect(0,0,960,540,sky or p.sky)
     R.rect(773-camera*.025,99,47,47,biome=="night" and "ECE8CC" or "E6B562")
     for i=-1,6 do
         local x=i*230-(camera*.08)%230
@@ -92,11 +100,14 @@ function R.background(biome,camera,time)
         local windy=biome=="blizzard"
         for i=1,windy and 55 or 25 do R.rect((i*139+time*(windy and 86 or 12))%960,(i*67+time*24)%540,windy and 6 or 3,3,"FFFFFF") end
     end
+    Expedition.weather(R,biome,camera,time,p)
     return p
 end
-function R.sloth(x,y,height,facing,time,equipped,moving,sitting,walkPhase)
+function R.sloth(x,y,height,facing,time,equipped,moving,sitting,walkPhase,hidden)
     equipped=equipped or {}
     local tint=equipped.color=="mint" and "90C9A2" or equipped.color=="berry" and "BE9ABC" or equipped.color=="ember" and "E7B65B" or equipped.color=="arctic" and "91CFDF" or equipped.color=="ocean" and "73A9E6" or equipped.color=="lavender" and "C4AFE8" or "FFFFFF"
+    local colorGear=Gear.catalog[equipped.color]
+    if colorGear then tint=colorGear.color end
     moving=moving and not sitting
     local phase=walkPhase or time*12
     local pose=Animation.pose(phase,moving)
@@ -104,7 +115,7 @@ function R.sloth(x,y,height,facing,time,equipped,moving,sitting,walkPhase)
     -- Animate around the feet so standing or sitting never lifts Sid off a platform.
     love.graphics.scale(Actors.facing(0,facing),sitting and .72 or 1)
     if R.sprite then
-        R.color(tint)
+        R.color(tint,hidden and .32 or 1)
         if moving then R.skin:draw(height,phase)
         else
             local scale=height/R.spriteH
@@ -126,7 +137,23 @@ function R.sloth(x,y,height,facing,time,equipped,moving,sitting,walkPhase)
     end
     local h=height
     love.graphics.push(); love.graphics.translate(0,pose.bodyY*h)
-    if equipped.outfit=="pumpkin" then
+    local outfit=Gear.catalog[equipped.outfit]
+    if outfit then
+        local color,trim=outfit.color,outfit.trim
+        if outfit.shape=="cape" then
+            R.color(color)
+            love.graphics.polygon("fill",-h*.11,-h*.67,-h*.28,-h*.51,-h*.31,-h*.19,-h*.04,-h*.27)
+            R.rect(-h*.2,-h*.65,h*.35,h*.06,trim,2)
+        elseif outfit.shape=="wrap" then
+            R.rect(-h*.2,-h*.47,h*.43,h*.19,color,4)
+            R.rect(-h*.18,-h*.41,h*.39,h*.05,trim,2)
+            R.rect(-h*.2,-h*.35,h*.39,h*.05,trim,2)
+        else
+            R.rect(-h*.19,-h*.48,h*.39,h*.29,color,4)
+            R.rect(-h*.015,-h*.48,h*.045,h*.26,trim,2)
+            for i=0,2 do R.rect(h*.06,-h*.43+i*h*.07,h*.04,h*.04,trim,1) end
+        end
+    elseif equipped.outfit=="pumpkin" then
         R.rect(-h*.19,-h*.48,h*.4,h*.3,"D98A37",3)
         R.rect(-h*.1,-h*.43,4,4,"4C4632"); R.rect(h*.1,-h*.43,4,4,"4C4632")
         R.rect(-h*.07,-h*.34,h*.17,3,"4C4632")
@@ -140,7 +167,7 @@ function R.sloth(x,y,height,facing,time,equipped,moving,sitting,walkPhase)
         for i=0,2 do R.rect(h*.02,-h*.32+i*h*.06,h*.025,h*.025,"FFF3D3") end
     end
     love.graphics.pop()
-    if equipped.boots=="boots" or equipped.boots=="sprint" then
+    if equipped.boots=="boots" or equipped.boots=="sprint" or Gear.catalog[equipped.boots] then
         local color=equipped.boots=="sprint" and "BC6C57" or "B99143"
         R.rect(-h*.18+pose.farFootX*h,-h*.06+pose.farFootY*h,h*.17,h*.06,color)
         R.rect(h*.05+pose.nearFootX*h,-h*.06+pose.nearFootY*h,h*.2,h*.06,color)
@@ -156,7 +183,26 @@ function R.sloth(x,y,height,facing,time,equipped,moving,sitting,walkPhase)
     end
     local headX,headY,headAngle=Animation.head(pose,h,R.sprite and R.spriteW/R.spriteH or .56)
     love.graphics.push(); love.graphics.translate(headX,-h+headY); love.graphics.rotate(headAngle); love.graphics.translate(0,h)
-    if equipped.hat=="beanie" then
+    local hat=Gear.catalog[equipped.hat]
+    if hat then
+        local c,t=hat.color,hat.trim
+        if hat.shape=="halo" then
+            R.color(t)
+            love.graphics.ellipse("line",0,-h*1.12,h*.21,h*.056)
+            R.rect(-h*.04,-h*1.14,h*.08,h*.07,c,2)
+        elseif hat.shape=="hood" or hat.shape=="helmet" then
+            R.rect(-h*.21,-h*1.01,h*.42,h*.15,c,5)
+            R.rect(-h*.24,-h*.93,h*.07,h*.21,c,3)
+            R.rect(h*.19,-h*.93,h*.06,h*.15,c,3)
+            R.rect(-h*.22,-h*.94,h*.47,h*.047,t,2)
+        else
+            R.rect(-h*.18,-h,h*.37,h*.13,c,4)
+            R.rect(-h*.22,-h*.9,h*.5,h*.055,t,2)
+            R.color(t)
+            if hat.shape=="horn" then love.graphics.polygon("fill",h*.055,-h*.97,h*.16,-h*1.16,h*.18,-h*.97)
+            else love.graphics.ellipse("fill",-h*.1,-h*1.017,h*.15,h*.043) end
+        end
+    elseif equipped.hat=="beanie" then
         R.rect(-h*.17,-h-2,h*.36,h*.12,"BE7358"); R.rect(-h*.21,-h+h*.09,h*.44,h*.06,"875242")
         R.rect(-3,-h-h*.07,8,8,"BE7358")
     elseif equipped.hat=="explorer" then
@@ -191,6 +237,7 @@ function R.coin(x,y,time,scale)
     R.rect(-1,-3,2,6,"B78129"); love.graphics.pop()
 end
 function R.enemy(e,time)
+    if Expedition.enemy(R,e,time) then return end
     if e.hp<=0 then return end
     local facing=Actors.facing(e.vx,e.facing)
     love.graphics.push()
@@ -295,10 +342,10 @@ function R.companion(x,y,facing,time)
     love.graphics.pop()
 end
 function R.world(game,save)
-    local p=R.background(game.level.biome,game.camera,game.time)
+    local p=R.background(game.level.biome,game.camera,game.time,game.level.sky)
     love.graphics.push(); love.graphics.translate(-math.floor(game.camera),0)
     for _,tile in ipairs(game.level.platforms) do
-        if tile.x+tile.w>game.camera-30 and tile.x<game.camera+990 then
+        if tile.x+tile.w>game.camera-30 and tile.x<game.camera+990 and not Expedition.tile(R,tile,game.time) then
             R.rect(tile.x,tile.y,tile.w,tile.h,p.ground)
             R.rect(tile.x,tile.y,tile.w,7,p.edge)
             if tile.kind=="ground" then
@@ -312,7 +359,8 @@ function R.world(game,save)
     end
     for _,d in ipairs(game.level.decorations) do
         if d.x>game.camera-20 and d.x<game.camera+980 then
-            if d.kind then R.decoration(d,game.time)
+            if d.kind then
+                if not Expedition.scenery(R,d,game.time) then R.decoration(d,game.time) end
             elseif game.level.biome=="halloween" and d.variant%2==0 then
                 R.rect(d.x,d.y-17,21,16,"CC8A43",3); R.rect(d.x+9,d.y-22,4,6,p.ground)
                 R.rect(d.x+4,d.y-12,4,4,"3A4335"); R.rect(d.x+14,d.y-12,4,4,"3A4335")
@@ -337,6 +385,16 @@ function R.world(game,save)
     for _,grenade in ipairs(game.level.grenades or {}) do
         if not grenade.taken then R.grenade(grenade.x,grenade.y+math.sin(game.time*3)*2) end
     end
+    local armory=game.level.armory
+    if armory then
+        R.rect(armory.x,armory.y+4,armory.w,armory.h-4,"9C7757",3)
+        R.text("+",armory.x+8,armory.y+5,16,"FFF0CA")
+        R.text("SPARK REFILL",armory.x-34,armory.y-16,10,p.ink,96,"center")
+    end
+    for _,threat in ipairs(game.expThreats or {}) do
+        R.color(Expedition.elements[threat.element],math.min(1,threat.life*3))
+        love.graphics.rectangle("fill",threat.x,threat.y,threat.w,threat.h,6,6)
+    end
     local cp=game.level.checkpoint
     if cp then
         R.rect(cp.x,cp.y,3,60,p.ink)
@@ -344,7 +402,7 @@ function R.world(game,save)
     end
     local goal=game.level.goal
     R.rect(goal.x+16,goal.y,4,92,p.ink)
-    R.rect(goal.x+20,goal.y,39,26,"D9AB4F")
+    R.rect(goal.x+20,goal.y,39,26,game.bossAlive and "AC6C5B" or "D9AB4F")
     R.rect(goal.x+24,goal.y+5,8,8,"F9F2DE"); R.rect(goal.x+40,goal.y+13,8,8,"F9F2DE")
     R.rect(goal.x+7,goal.y+89,24,4,p.ink)
     for _,e in ipairs(game.level.enemies) do if math.abs(e.x-game.camera-480)<550 then R.enemy(e,game.time) end end
@@ -358,7 +416,12 @@ function R.world(game,save)
         love.graphics.line(cx-25,y+18,cx-8,player.y+18); love.graphics.line(cx+25,y+18,cx+8,player.y+18)
     end
     if player.invincible==0 or math.floor(player.invincible*12)%2==0 then
-        R.sloth(player.x+player.w/2,player.y+player.h,61,player.facing,game.time,save.equipped,player.walking,player.sitting,player.walkPhase)
+        if player.ability=="iceshield" or player.ability=="fireshield" then
+            R.color(Expedition.elements[player.ability=="iceshield" and "ice" or "fire"],.65)
+            love.graphics.ellipse("line",player.x+player.w/2,player.y+player.h/2,19,29)
+        end
+        R.sloth(player.x+player.w/2,player.y+player.h,61*player.h/43,player.facing,game.time,save.equipped,
+            player.walking,player.sitting,player.walkPhase,player.hidden)
         if (save.grenades or 0)>0 then R.grenade(player.x+(player.facing>0 and 19 or -10),player.y+18) end
     end
     for _,grenade in ipairs(game.thrownGrenades or {}) do
@@ -374,17 +437,25 @@ function R.world(game,save)
     end
     for _,s in ipairs(game.shots) do
         R.rect(s.x-5*(s.vx>0 and 1 or -1),s.y+2,9,6,s.frost and "D1EAE5" or "EDC05F")
-        R.rect(s.x,s.y,10,10,s.frost and "8BC5CC" or s.meteor and "BA4A30" or "CB6F32",2)
+        R.rect(s.x,s.y,10,10,s.color or s.frost and "8BC5CC" or s.meteor and "BA4A30" or "CB6F32",2)
         R.rect(s.x+3,s.y+3,4,4,"FFF0C0")
     end
     for _,banana in ipairs(game.enemyShots) do
         love.graphics.push(); love.graphics.translate(banana.x+6,banana.y+4); love.graphics.rotate(banana.rotation)
+        if banana.element then
+            R.color(Expedition.elements[banana.element] or "BC9276")
+            love.graphics.ellipse("fill",0,0,banana.w*.58,banana.h*.45)
+            R.rect(1,-2,4,3,"F4D9AA",1)
+        else
         R.rect(-6,-4,3,7,"E8BC47"); R.rect(-4,1,9,4,"E8BC47"); R.rect(3,-2,3,5,"E8BC47")
         R.rect(-6,-5,3,2,"76663E"); R.rect(-2,2,5,1,"FFF0AE")
+        end
         love.graphics.pop()
     end
     for _,q in ipairs(game.particles) do
         if q.kind=="star" then R.rect(q.x-2,q.y,7,2,q.color); R.rect(q.x,q.y-2,2,7,q.color)
+        elseif q.kind=="bubble" then R.color(q.color); love.graphics.circle("line",q.x,q.y,3.8)
+        elseif q.kind=="ember" then R.rect(q.x,q.y,2,6,q.color,1)
         else R.rect(q.x,q.y,3,3,q.color) end
     end
     love.graphics.pop()
@@ -395,7 +466,7 @@ function R.world(game,save)
     love.graphics.setScissor(85,23,335,29)
     R.text(game.level.name,85,29,18)
     love.graphics.setScissor()
-    R.text(game.custom and "CONTRIB LEVEL / PRACTICE COINS" or "THE GREAT LITTLE ADVENTURE",86,53,10,"7D8C7E")
+    R.text(game.custom and "CONTRIB LEVEL / PRACTICE COINS" or game.level.world or "THE GREAT LITTLE ADVENTURE",86,53,10,"7D8C7E")
     for i=1,player.maxHealth do
         local x=435+(i-1)*21
         local col=i<=player.health and "BE7257" or "E0DFD1"
@@ -414,9 +485,20 @@ function R.world(game,save)
     if game.noticeTime and game.noticeTime>0 then
         R.rect(318,86,606,24,"FBF8EE",6); R.text(game.notice,328,92,11,"516950",586,"center")
     end
+    Expedition.bossBar(R,game)
+    local spec=Ability.selected(game)
+    if spec then
+        local status=player.abilityTime>0 and math.ceil(player.abilityTime).."s ACTIVE" or
+            player.abilityCooldown>0 and math.ceil(player.abilityCooldown).."s" or "READY"
+        R.text(spec.name.."  "..status,731,62,10,"718369")
+    end
+    if player.swimming then
+        R.rect(351,475,258,23,"FBF8EE",6)
+        R.text("HOLD JUMP TO SWIM UP  /  SIT TO DIVE",351,480,10,"416478",258,"center")
+    end
     R.rect(0,505,960,35,p.sky)
-    R.text(game.custom and "A D / ARROWS  WALK    SPACE  JUMP    S  SIT    ALT / X  FIRE    G  GRENADE    ESC  PAUSE" or
-        "A D / ARROWS  WALK    SPACE  JUMP    S  SIT    ALT / X  FIRE    G  GRENADE    B  SHOP    ESC  PAUSE",20,516,11,p.ink,920,"center")
+    R.text(game.custom and "A D / ARROWS  WALK    SPACE  JUMP    S  SIT    ALT / X  FIRE    G  GRENADE    F  ABILITY    ESC  PAUSE" or
+        "A D / ARROWS  WALK    SPACE  JUMP    S  SIT    ALT / X  FIRE    G  GRENADE    F  ABILITY    B  SHOP    ESC  PAUSE",20,516,11,p.ink,920,"center")
 end
 function R.button(button,hover,focus)
     local active=hover or focus
@@ -469,19 +551,22 @@ function R.shop(save,items,selected,time,message)
     R.text(message or "ARROWS  SELECT    ENTER  BUY / EQUIP\nPGUP / PGDN  MORE FINDS    ESC  BACK",33,486,11,"6B7F66",550)
     R.text(page.." / "..Shop.pageCount(),649,492,12,"6B7F66",50,"center")
 end
-function R.routeCard(index)
-    return {x=32+((index-1)%5)*181,y=133+math.floor((index-1)/5)*65,w=169,h=60}
+function R.routeCard(index,page)
+    if page==1 then return {x=32+((index-1)%5)*181,y=133+math.floor((index-1)/5)*65,w=169,h=60} end
+    return {x=32+((index-1)%5)*181,y=162+math.floor((index-1)/5)*105,w=169,h=88}
 end
-function R.route(save,names,time)
-    R.panel("Every adventure starts with a step.","Follow Sid's trail. Finish each level to unlock the next.")
-    for i,name in ipairs(names) do
-        local card=R.routeCard(i)
+function R.route(save,names,time,page,first,last)
+    local world=Levels.worlds[page-1]
+    R.panel(world and world.name or "The original trails","Finish each trail to unlock the next.")
+    for i=first,last do
+        local card=R.routeCard(i-first+1,page)
         local x,y=card.x,card.y
         local unlocked=i<=save.unlocked
         R.rect(x,y,card.w,card.h,unlocked and "E4E8D9" or "EAE8DD",6)
         R.text(string.format("%02d",i),x+8,y+7,14,unlocked and "456A52" or "B8BEAE")
-        R.text(name,x+35,y+7,13,unlocked and "243D35" or "9DA692",126)
-        R.text(not unlocked and "LOCKED" or (i<save.unlocked or save.completed and i==Levels.count) and "COMPLETED" or "READY TO EXPLORE",x+8,y+44,10,"819071")
+        R.text(names[i],x+35,y+7,13,unlocked and "243D35" or "9DA692",126)
+        R.text(not unlocked and "LOCKED" or (i<save.unlocked or save.completed and i==Levels.count) and "COMPLETED" or "READY TO EXPLORE",
+            x+8,y+card.h-16,10,"819071")
     end
 end
 return R

@@ -1,3 +1,4 @@
+local Expedition=require("src.expedition_levels")
 local Eagles=require("src.eagles")
 local Levels = {}
 Levels.names = {
@@ -8,10 +9,19 @@ Levels.names = {
     "Mushroom promenade", "Crystal creek", "Lanternwood", "Golden terraces", "The secret garden",
     "Starlight canyon", "Snowpetal pass", "The crystal blizzard", "Moonstone heights", "Home among the clouds"
 }
-Levels.count=#Levels.names
+Levels.originalCount=#Levels.names
 Levels.biomes = {"meadow", "forest", "meadow", "ridge", "forest", "night", "canyon", "halloween", "snow", "sunset",
     "snow", "snow", "glacier", "blizzard", "summit",
     "forest", "glacier", "night", "canyon", "meadow", "sunset", "snow", "blizzard", "summit", "ridge"}
+
+Levels.worlds=Expedition.worlds
+for _,world in ipairs(Levels.worlds) do
+    for _,name in ipairs(world.levels) do
+        Levels.names[#Levels.names+1]=name
+        Levels.biomes[#Levels.biomes+1]=world.biome
+    end
+end
+Levels.count=#Levels.names
 
 function Levels.difficulty(index)
     local extra=math.max(0,index-10)
@@ -26,6 +36,7 @@ end
 function Levels.create(index)
     assert(index >= 1 and index <= Levels.count, "Level must be between 1 and "..Levels.count)
     local difficulty=Levels.difficulty(index)
+    if index>Levels.originalCount then return Expedition.create(index,difficulty) end
     local level = {index=index, name=Levels.names[index], biome=Levels.biomes[index],
         width=2700 + index*210, height=540, platforms={}, coins={}, ammo={},hearts={},grenades={}, enemies={}, decorations={},difficulty=difficulty}
     local id = 0

@@ -2,7 +2,7 @@ function love.conf(t)
     t.identity = "hero-supersid"
     t.version = "11.5"
     t.console = false
-    t.window.title = "Hero • Super Sid"
+    t.window.title = "Super Sid Expanded Edition"
     t.window.width = 1152
     t.window.height = 648
     t.window.minwidth = 768
